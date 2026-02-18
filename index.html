@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boundary Breaker: Data Defense</title>
+    <link href="https://fonts.googleapis.com/css2?family=Short+Stack&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --paper: #fffef0;
+            --ink: #2d3436;
+            --pencil: #636e72;
+            --highlighter: #55efc4;
+            --error: #fab1a0;
+        }
+
+        body {
+            font-family: 'Short Stack', cursive;
+            background-color: #f0f2f5;
+            background-image: linear-gradient(0deg, #ccc 1px, transparent 1px), linear-gradient(90deg, #ccc 1px, transparent 1px);
+            background-size: 30px 30px;
+            display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0;
+        }
+
+        img{ float: left; top: 20px; left: 20px; }
+
+        #game-card {
+            background: var(--paper); padding: 30px; width: 95%; max-width: 550px;
+            border: 4px solid var(--ink); border-radius: 10px 100px 10px 100px / 100px 10px 100px 10px;
+            box-shadow: 12px 12px 0px var(--pencil); text-align: center; position: relative;
+        }
+
+        #indicator { width: 25px; height: 25px; border: 2px solid var(--ink); border-radius: 50%; margin: 0 auto 10px; background: white; transition: 0.3s; }
+        .correct { background: var(--highlighter) !important; box-shadow: 0 0 15px var(--highlighter); }
+        .wrong { background: var(--error) !important; box-shadow: 0 0 15px var(--error); }
+
+        .scenario-box { font-size: 1rem; margin: 15px 0; padding: 20px; border: 2px dashed var(--ink); background: #fff; min-height: 100px; line-height: 1.4; }
+
+        .choice-btn { 
+            display: block; width: 100%; margin: 8px 0; padding: 10px; 
+            background: #fff; border: 2px solid var(--ink); border-radius: 5px; 
+            font-family: 'Short Stack', cursive; cursor: pointer; transition: 0.2s;
+            text-align: left;
+        }
+        .choice-btn:hover { background: #f0f2f5; transform: translateX(5px); }
+
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+
+
+<div id="game-card">
+    <div id="game-ui">
+        <img src="asset/photo_2026-02-10_07-43-14-removebg-preview.png" alt="Logo" height="50">
+        <h1>Data Defense</h1>
+        <p style="margin:0; font-size: 0.8rem; color: var(--pencil);">
+            B8.4.1.2.2 Justify a context in which the mean, median or mode is the most appropriate measure of central tendency to use when reporting findings
+
+        </p>
+       
+        <div id="indicator"></div>
+        <div style="font-weight: bold; margin-bottom: 10px;">Trial: <span id="q-num">1</span>/5</div>
+
+        <div class="scenario-box" id="scenario">Presenting the evidence...</div>
+
+        <div id="choices-container">
+            </div>
+        
+        <div id="feedback" style="margin-top: 15px; height: 30px; font-weight: bold;"></div>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <div id="trophy" style="font-size: 4rem;">⚖️</div>
+        <h1 id="final-title">Chief Justice</h1>
+        <p id="final-msg" style="margin-bottom: 20px; color: var(--pencil);"></p>
+        <p style="font-size: 2.5rem; margin: 10px 0;">Score: <span id="final-score"></span>/5</p>
+        <button onclick="location.reload()" style="background: var(--ink); color: white; padding: 10px 20px; border: none; border-radius: 5px; font-family: 'Short Stack'; cursor: pointer;">Review Cases</button>
+    </div>
+</div>
+
+<script>
+    let current = 1;
+    let score = 0;
+    let audioCtx;
+
+    const cases = [
+        {
+            q: "A boutique hotel wants to report the 'average' price of its rooms. 10 rooms are $100, but the Penthouse is $5,000. Which measure should they use?",
+            opts: [
+                { text: "Mean: Because it includes the luxury suite's value.", correct: false },
+                { text: "Median: Because the Penthouse is an outlier that skews the average.", correct: true },
+                { text: "Mode: Because $100 is a nice round number.", correct: false }
+            ]
+        },
+        {
+            q: "A sports coach is tracking the weight of 20 athletes. All weights are very similar, between 75kg and 82kg. Which measure is most precise?",
+            opts: [
+                { text: "Mean: Because the data is symmetrical with no outliers.", correct: true },
+                { text: "Mode: Because many athletes might weigh exactly 80kg.", correct: false },
+                { text: "Median: To avoid the risk of one heavy athlete.", correct: false }
+            ]
+        },
+        {
+            q: "A school canteen needs to decide which drink to stock most for the inter-house sports. What should they calculate?",
+            opts: [
+                { text: "Mean: To find the average volume of liquid drunk.", correct: false },
+                { text: "Median: To find the middle-tier drink flavor.", correct: false },
+                { text: "Mode: To find the most frequently chosen drink flavor.", correct: true }
+            ]
+        },
+        {
+            q: "In a neighborhood of 100 houses, 99 houses cost $50,000 and one 'Mansion' costs $10,000,000. The local government wants to show the 'typical' cost.",
+            opts: [
+                { text: "Mean: To show the total value of the neighborhood.", correct: false },
+                { text: "Median: To represent the 99% of people accurately.", correct: true },
+                { text: "Range: To show the massive gap in wealth.", correct: false }
+            ]
+        },
+        {
+            q: "A factory is measuring the length of thousands of '10cm' bolts. They are all between 9.9cm and 10.1cm. Which measure is best for quality control?",
+            opts: [
+                { text: "Mean: It provides the most mathematically accurate center.", correct: true },
+                { text: "Mode: To see which specific length appears most.", correct: false },
+                { text: "Median: To find the bolt in the middle of the box.", correct: false }
+            ]
+        }
+    ];
+
+    function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    function playTone(freq, type = 'sine') {
+        initAudio();
+        const osc = audioCtx.createOscillator(); const gain = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+    }
+
+    function generate() {
+        if (current > cases.length) { showResults(); return; }
+        const item = cases[current - 1];
+        document.getElementById('scenario').innerText = item.q;
+        document.getElementById('q-num').innerText = current;
+        document.getElementById('indicator').className = "";
+        
+        const container = document.getElementById('choices-container');
+        container.innerHTML = "";
+        item.opts.forEach(opt => {
+            const btn = document.createElement('button');
+            btn.className = "choice-btn";
+            btn.innerText = opt.text;
+            btn.onclick = () => check(opt.correct);
+            container.appendChild(btn);
+        });
+    }
+
+    function check(isCorrect) {
+        initAudio();
+        const fb = document.getElementById('feedback');
+        const ind = document.getElementById('indicator');
+
+        if (isCorrect) {
+            score++; ind.className = "correct";
+            fb.innerText = "Objection Sustained! Correct."; fb.style.color = "var(--highlighter)";
+            playTone(523.25);
+        } else {
+            ind.className = "wrong";
+            fb.innerText = "Overruled! Improper Justification."; fb.style.color = "var(--error)";
+            playTone(200, 'sawtooth');
+        }
+
+        current++;
+        setTimeout(() => { fb.innerText = ""; generate(); }, 1800);
+    }
+
+    function showResults() {
+        document.getElementById('game-ui').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        document.getElementById('final-score').innerText = score;
+        const title = document.getElementById('final-title');
+        const msg = document.getElementById('final-msg');
+
+        if (score === 5) {
+            title.innerText = "Lord Chief Justice";
+            msg.innerText = "Your understanding of data ethics is flawless!";
+        } else {
+            title.innerText = "Legal Intern";
+            msg.innerText = "Remember: Outliers = Median, Categories = Mode, Symmetry = Mean!";
+        }
+    }
+    generate();
+</script>
+</body>
+</html>
